@@ -1359,4 +1359,227 @@
     }
   }
 
+  function drawCisterns() {
+    for (const cis of state.cisterns) {
+      const x = cis.x - cis.w / 2;
+      const y = cis.y - cis.h / 2;
+      const ratio = Math.max(0, Math.min(1, cis.fillLevel / cis.capacity));
+
+      ctx.save();
+      // Cistern stone/brass vessel
+      ctx.fillStyle = cis.flashTimer > 0 ? "#fff6dc" : "#e8d6b2";
+      ctx.fillRect(x, y, cis.w, cis.h);
+
+      // Animated water fill level
+      const fillH = (cis.h - 6) * ratio;
+      if (fillH > 0) {
+        ctx.fillStyle = "rgba(47, 127, 163, 0.72)";
+        ctx.fillRect(x + 3, y + cis.h - 3 - fillH, cis.w - 6, fillH);
+      }
+
+      ctx.strokeStyle = "#241911";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x, y, cis.w, cis.h);
+
+      ctx.fillStyle = "#241911";
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${cis.label}: ${cis.fillLevel}/${cis.capacity}`, cis.x, y + cis.h / 2 + 4);
+      ctx.restore();
+    }
+  }
+
+  function drawRigs() {
+    const lvl = LEVELS[state.level];
+    const tol = lvl.tolerance;
+
+    for (let i = 0; i < state.rigs.length; i++) {
+      const rg = state.rigs[i];
+      const isSelected = i === state.selectedRig;
+      const activeNode = state.nodes.find((n) => n.rigId === rg.id && n.hasParcel) || state.nodes.find((n) => n.rigId === rg.id);
+      const targetDeg = activeNode ? activeNode.targetBearing : 0;
+
+      ctx.save();
+      ctx.translate(rg.x, rg.y);
+
+      // Selection halo
+      if (isSelected) {
+        ctx.strokeStyle = "#d4a349";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, CONFIG.rigHitRadius + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Compass dial body
+      ctx.fillStyle = "#fbf2df";
+      ctx.strokeStyle = "#241911";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, CONFIG.rigHitRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Target bearing aid (Level 1 glowing arc; Level 2 faint tick after 10s misalignment)
+      const targetRad = ((targetDeg - 90) * Math.PI) / 180;
+      const tolRad = (tol * Math.PI) / 180;
+      if (lvl.showTargetArc) {
+        ctx.strokeStyle = "rgba(47, 127, 163, 0.52)";
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(0, 0, CONFIG.rigHitRadius - 5, targetRad - tolRad, targetRad + tolRad);
+        ctx.stroke();
+      } else if (lvl.showHintTickAfter !== null && rg.misalignedTime >= lvl.showHintTickAfter) {
+        ctx.strokeStyle = "rgba(158, 47, 36, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(targetRad) * 20, Math.sin(targetRad) * 20);
+        ctx.lineTo(Math.cos(targetRad) * 32, Math.sin(targetRad) * 32);
+        ctx.stroke();
+      }
+
+      // Ghost needle when inside a storm
+      if (rg.inStorm) {
+        const effRad = ((rg.effectiveAngle - 90) * Math.PI) / 180;
+        ctx.save();
+        ctx.rotate(effRad);
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "#2b6e7d";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 8);
+        ctx.lineTo(0, -28);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Real needle (with subtle wobble in zero-friction)
+      const wobbleDeg = Math.sin(rg.wobblePhase) * 1.4;
+      const realRad = ((rg.needleAngle + wobbleDeg - 90) * Math.PI) / 180;
+      ctx.save();
+      ctx.rotate(realRad);
+      ctx.fillStyle = "#9e2f24";
+      ctx.beginPath();
+      ctx.moveTo(0, -29);
+      ctx.lineTo(5, 0);
+      ctx.lineTo(-5, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#4a3525";
+      ctx.beginPath();
+      ctx.moveTo(0, 22);
+      ctx.lineTo(4, 0);
+      ctx.lineTo(-4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Center brass pin
+      ctx.fillStyle = "#d4a349";
+      ctx.strokeStyle = "#241911";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rig label below dial
+      ctx.fillStyle = "#241911";
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText(rg.label, 0, CONFIG.rigHitRadius + 16);
+
+      ctx.restore();
+    }
+  }
+
+  function drawStorms() {
+    for (const st of state.storms) {
+      if (!st.active && st.telegraphTimer > 0) {
+        // Dashed ink telegraph outline before storm activates
+        ctx.save();
+        ctx.setLineDash([7, 6]);
+        ctx.strokeStyle = "#9e2f24";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#9e2f24";
+        ctx.font = "bold 11px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`STORM ${Math.max(0, CONFIG.stormTelegraphDuration - st.telegraphTimer).toFixed(1)}s`, st.x, st.y);
+        ctx.restore();
+      } else if (st.active) {
+        ctx.save();
+        ctx.translate(st.x, st.y);
+
+        // Swirling ink-cloud storm body
+        ctx.fillStyle = "rgba(38, 46, 54, 0.34)";
+        ctx.strokeStyle = "rgba(28, 34, 40, 0.78)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, st.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Swirling inner ink arcs
+        ctx.rotate(st.swirlPhase);
+        ctx.strokeStyle = "rgba(24, 30, 36, 0.65)";
+        ctx.lineWidth = 2;
+        for (let s = 0; s < 3; s++) {
+          ctx.rotate((Math.PI * 2) / 3);
+          ctx.beginPath();
+          ctx.arc(0, 0, st.radius * 0.55, 0, Math.PI * 1.1);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+
+        // Declination tag
+        ctx.save();
+        ctx.fillStyle = "#1c2228";
+        ctx.font = "bold 11px Georgia, serif";
+        ctx.textAlign = "center";
+        const sign = st.declination >= 0 ? "+" : "";
+        ctx.fillText(`${sign}${st.declination}°`, st.x, st.y - st.radius - 6);
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawParticles() {
+    for (const p of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    ctx.save();
+    if (state.screenShake > 0) {
+      const sx = (Math.random() - 0.5) * state.screenShake;
+      const sy = (Math.random() - 0.5) * state.screenShake;
+      ctx.translate(sx, sy);
+    }
+
+    drawSeaChartBackground();
+    if (state.phase !== "MENU") {
+      drawRooms();
+      drawAqueductNetwork();
+      drawCisterns();
+      drawStorms();
+      drawRigs();
+      drawParticles();
+    }
+    ctx.restore();
+  }
+
 })();
