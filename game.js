@@ -826,4 +826,300 @@
     }
   }
 
+  function updateRigs(dt) {
+    const tol = LEVELS[state.level].tolerance;
+
+    for (let i = 0; i < state.rigs.length; i++) {
+      const rig = state.rigs[i];
+      const room = getRigRoom(rig);
+      const isZeroFriction = room && room.friction === "ZERO";
+
+      let dir = 0;
+      if (i === state.selectedRig) {
+        if (input.keysDown.has("KeyA") || input.keysDown.has("ArrowLeft")) dir -= 1;
+        if (input.keysDown.has("KeyD") || input.keysDown.has("ArrowRight")) dir += 1;
+      }
+
+      if (isZeroFriction) {
+        if (dir !== 0) {
+          rig.angularVelocity += dir * CONFIG.zeroFrictionAccel * dt;
+        }
+        rig.needleAngle = normalizeAngle360(rig.needleAngle + rig.angularVelocity * dt);
+        rig.angularVelocity *= Math.pow(CONFIG.zeroFrictionDamping, dt * 60);
+        rig.wobblePhase += dt * (4 + Math.abs(rig.angularVelocity) * 0.05);
+      } else {
+        if (dir !== 0) {
+          rig.needleAngle = normalizeAngle360(rig.needleAngle + dir * CONFIG.highFrictionRotateSpeed * dt);
+        }
+        rig.angularVelocity = 0;
+        rig.wobblePhase = 0;
+      }
+
+      // Track misalignment time for Level 2 faint tick aid
+      const activeNode = state.nodes.find((n) => n.rigId === rig.id && n.hasParcel);
+      if (activeNode) {
+        const err = Math.abs(shortestAngleDiff(rig.effectiveAngle, activeNode.targetBearing));
+        if (err > tol) {
+          rig.misalignedTime += dt;
+        } else {
+          rig.misalignedTime = 0;
+          if (i === state.selectedRig) {
+            state.tutorialFlags.alignedNeedle = true;
+          }
+        }
+      } else {
+        rig.misalignedTime = 0;
+      }
+    }
+
+    computeEffectiveAngles();
+  }
+
+  function updateRooms(dt) {
+    for (const room of state.rooms) {
+      if (room.cooldown > 0) {
+        room.cooldown = Math.max(0, room.cooldown - dt);
+      }
+      if (room.flipAnim > 0) {
+        room.flipAnim = Math.max(0, room.flipAnim - dt);
+      }
+    }
+  }
+
+  function updateStorms(dt) {
+    const lvl = LEVELS[state.level];
+    const elapsed = lvl.timeLimit - state.timer;
+
+    for (const st of state.storms) {
+      st.swirlPhase += dt * 3.4;
+
+      if (!st.active && elapsed >= st.spawnAtElapsed) {
+        if (st.telegraphTimer === 0) {
+          sound.stormAlert();
+          addToast("Declination storm incoming!");
+        }
+        st.telegraphTimer += dt;
+        if (st.telegraphTimer >= CONFIG.stormTelegraphDuration) {
+          st.active = true;
+          st.telegraphTimer = 0;
+          addToast("Storm active — watch ghost needle!");
+          if (state.level === 1) {
+            state.tutorialFlags.sawStormOrCompleted = true;
+          }
+        }
+      }
+
+      if (st.active && st.waypoints && st.waypoints.length > 0) {
+        const wp = st.waypoints[st.waypointIndex];
+        const dx = wp.x - st.x;
+        const dy = wp.y - st.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 4) {
+          st.waypointIndex = (st.waypointIndex + 1) % st.waypoints.length;
+        } else {
+          const step = Math.min(dist, st.speed * dt);
+          st.vx = (dx / dist) * st.speed;
+          st.vy = (dy / dist) * st.speed;
+          st.x += (dx / dist) * step;
+          st.y += (dy / dist) * step;
+        }
+      }
+    }
+  }
+
+  function sloshParcel(node, px, py, reason) {
+    node.parcelProgress = 0;
+    state.lost += 1;
+    state.screenShake = 9;
+    sound.slosh();
+    spawnParticles(px, py, 16, "#3b8fb8", 40, 140);
+    addToast(reason || "Parcel sloshed! (-1 parcel)");
+
+    if (state.lost >= LEVELS[state.level].maxLost) {
+      state.phase = "LOSE";
+      sound.lose();
+      syncUI();
+    }
+  }
+
+  function updateParcels(dt) {
+    const lvl = LEVELS[state.level];
+    const tol = lvl.tolerance;
+
+    for (const node of state.nodes) {
+      if (!node.hasParcel) {
+        if (node.respawnTimer > 0) {
+          node.respawnTimer -= dt;
+          if (node.respawnTimer <= 0) {
+            node.respawnTimer = 0;
+            node.hasParcel = true;
+            node.parcelProgress = 0;
+          }
+        }
+        continue;
+      }
+
+      const rig = state.rigs[node.rigId];
+      const room = rig ? getRigRoom(rig) : null;
+      const isZero = room && room.friction === "ZERO";
+      const diff = Math.abs(shortestAngleDiff(rig.effectiveAngle, node.targetBearing));
+      const aligned = diff <= tol;
+
+      if (aligned) {
+        const mult = isZero ? CONFIG.zeroFrictionLiftMult : 1.0;
+        node.parcelProgress += CONFIG.baseLiftSpeed * mult * dt;
+        node.helixPhase += dt * (isZero ? 22 : 11);
+      } else if (isZero) {
+        node.parcelProgress = Math.max(0, node.parcelProgress - CONFIG.zeroFrictionSlideBack * dt);
+      }
+
+      const tgt = getNodeTargetPos(node);
+      const px = node.x + (tgt.x - node.x) * Math.min(1, node.parcelProgress);
+      const py = node.y + (tgt.y - node.y) * Math.min(1, node.parcelProgress);
+
+      // Storm vs parcel collision
+      for (const st of state.storms) {
+        if (!st.active) continue;
+        if (circleCircleOverlap(px, py, CONFIG.parcelRadius, st.x, st.y, st.radius)) {
+          sloshParcel(node, px, py, "Parcel sloshed by storm!");
+          if (state.phase !== "PLAYING") return;
+          break;
+        }
+      }
+
+      if (node.parcelProgress >= 1) {
+        node.hasParcel = false;
+        node.parcelProgress = 0;
+
+        if (node.nextNodeId !== null && node.nextNodeId !== undefined) {
+          const nextNode = state.nodes.find((n) => n.id === node.nextNodeId);
+          if (nextNode) {
+            nextNode.hasParcel = true;
+            nextNode.parcelProgress = 0;
+          }
+        } else if (node.cisternId !== null && node.cisternId !== undefined) {
+          const cis = state.cisterns.find((c) => c.id === node.cisternId);
+          if (cis) {
+            // Check circle-rect overlap between parcel and cistern intake
+            if (circleRectOverlap(tgt.x, tgt.y, CONFIG.parcelRadius + 4, cis.x - cis.w / 2, cis.y - cis.h / 2, cis.w, cis.h)) {
+              if (cis.fillLevel < cis.capacity) {
+                cis.fillLevel += 1;
+                cis.flashTimer = 0.45;
+              }
+              state.delivered += 1;
+              const bonus = Math.round(state.timer * CONFIG.speedBonusMultiplier);
+              state.score += CONFIG.deliveryBasePoints + bonus;
+              if (state.score > state.bestScores[state.level]) {
+                state.bestScores[state.level] = state.score;
+              }
+              sound.deliver();
+              spawnParticles(cis.x, cis.y + cis.h * 0.3, 18, "#459bc4", 35, 120);
+
+              if (cis.fillLevel >= cis.capacity) {
+                addToast(`${cis.label} full!`);
+              } else {
+                addToast(`Delivered! +${CONFIG.deliveryBasePoints + bonus} pts`);
+              }
+
+              // Respawn new parcel at starting node of this chain
+              const chainStart = state.nodes.find((n) => n.rigId === node.rigId && n.id === getChainRootId(node.rigId));
+              if (chainStart) {
+                chainStart.respawnTimer = CONFIG.parcelRespawnDelay;
+              }
+
+              if (state.delivered >= lvl.requiredParcels) {
+                state.tutorialFlags.sawStormOrCompleted = true;
+                state.phase = "WIN";
+                sound.win();
+                syncUI();
+                return;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function getChainRootId(rigId) {
+    const owned = state.nodes.filter((n) => n.rigId === rigId);
+    if (owned.length === 0) return 0;
+    return Math.min(...owned.map((n) => n.id));
+  }
+
+  function updateParticlesAndToasts(dt) {
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+      }
+    }
+
+    let toastsChanged = false;
+    for (let i = state.toasts.length - 1; i >= 0; i--) {
+      state.toasts[i].ttl -= dt;
+      if (state.toasts[i].ttl <= 0) {
+        state.toasts.splice(i, 1);
+        toastsChanged = true;
+      }
+    }
+    if (toastsChanged) syncToasts();
+
+    if (state.screenShake > 0) {
+      state.screenShake = Math.max(0, state.screenShake - dt * 28);
+    }
+
+    for (const cis of state.cisterns) {
+      if (cis.flashTimer > 0) {
+        cis.flashTimer = Math.max(0, cis.flashTimer - dt);
+      }
+    }
+  }
+
+  function updateTutorial(dt) {
+    if (state.level !== 1) return;
+    const steps = LEVELS[1].tutorialSteps;
+    while (state.tutorialStep < steps.length && steps[state.tutorialStep].check(state)) {
+      state.tutorialStep += 1;
+      syncTutorialScroll();
+    }
+    if (state.tutorialStep === steps.length - 1) {
+      const elapsed = LEVELS[1].timeLimit - state.timer;
+      if (elapsed >= 97) {
+        state.tutorialFlags.sawStormOrCompleted = true;
+        syncTutorialScroll();
+      }
+    }
+  }
+
+  function update(dt) {
+    state.roseAngle = normalizeAngle360(state.roseAngle + dt * 2.5);
+
+    if (state.phase !== "PLAYING") {
+      updateParticlesAndToasts(dt);
+      return;
+    }
+
+    state.timer -= dt;
+    if (state.timer <= 0) {
+      state.timer = 0;
+      state.phase = "LOSE";
+      sound.lose();
+      syncUI();
+      return;
+    }
+
+    updateRooms(dt);
+    updateStorms(dt);
+    updateRigs(dt);
+    updateParcels(dt);
+    updateParticlesAndToasts(dt);
+    updateTutorial(dt);
+    syncHudValues();
+  }
+
 })();
