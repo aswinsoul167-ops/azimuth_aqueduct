@@ -70,3 +70,88 @@ body {
   cursor: pointer;
 }
 
+/* HUD Layer */
+#hud-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 8px 10px 6px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.hud-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hud-subrow {
+  margin-top: 5px;
+}
+
+.hud-chip {
+  background: rgba(244, 232, 207, 0.9);
+  border: 1.5px solid var(--ink-sepia);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--ink-dark);
+  box-shadow: 0 2px 4px rgba(36, 25, 17, 0.2);
+}
+
+.hud-chip.high-friction {
+  border-color: var(--friction-high);
+  background: rgba(235, 208, 174, 0.94);
+  color: #5a3316;
+}
+
+.hud-chip.zero-friction {
+  border-color: var(--friction-zero);
+  background: rgba(203, 231, 236, 0.94);
+  color: #194b57;
+}
+
+.hud-chip.warning-chip {
+  border-color: var(--alert-crimson);
+  background: rgba(158, 47, 36, 0.92);
+  color: #fff5e8;
+  animation: pulseWarn 0.9s infinite alternate;
+}
+
+@keyframes pulseWarn {
+  from { transform: scale(1); }
+  to { transform: scale(1.03); }
+}
+
+.hud-btn {
+  pointer-events: auto;
+  margin-left: auto;
+  background: linear-gradient(180deg, #ecd8b0 0%, #cfb282 100%);
+  border: 1.5px solid var(--ink-sepia);
+  border-radius: 4px;
+  padding: 3px 9px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-dark);
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(36, 25, 17, 0.25);
+}
+
+#mute-btn.hud-btn {
+  margin-left: 0;
+}
+
+.hud-btn:hover {
+  background: linear-gradient(180deg, #f6e7c8 0%, #dbc092 100%);
+}
+
+.hud-btn:active {
+  transform: translateY(1px);
+}
+
