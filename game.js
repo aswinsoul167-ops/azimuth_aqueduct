@@ -1829,4 +1829,39 @@
     syncOverlayScreen();
   }
 
+  // Help drawer & mute buttons
+  ui.helpBtn.addEventListener("click", () => {
+    ui.helpDrawer.classList.toggle("hidden");
+  });
+  ui.closeHelpBtn.addEventListener("click", () => {
+    ui.helpDrawer.classList.add("hidden");
+  });
+  ui.muteBtn.addEventListener("click", () => {
+    sound.toggleMute();
+    syncHudValues();
+  });
+
+  // Fixed-timestep loop with clamped delta-time
+  let lastTimestamp = 0;
+  let accumulator = 0;
+
+  function frame(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const rawDt = (timestamp - lastTimestamp) / 1000;
+    lastTimestamp = timestamp;
+    const clampedDt = Math.max(0, Math.min(CONFIG.maxFrameDt, rawDt));
+
+    accumulator += clampedDt;
+    while (accumulator >= CONFIG.fixedDt) {
+      update(CONFIG.fixedDt);
+      accumulator -= CONFIG.fixedDt;
+    }
+
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // Initial boot
+  syncUI();
+  requestAnimationFrame(frame);
 })();
