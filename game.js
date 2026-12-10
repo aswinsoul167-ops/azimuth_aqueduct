@@ -336,4 +336,150 @@
     }
   };
 
+  // ------------------------------------------------------------------------
+  // 3. STATE & AUDIO
+  // ------------------------------------------------------------------------
+  const state = {
+    level: 1,
+    phase: "MENU", // MENU | LEVEL_INTRO | PLAYING | PAUSED | WIN | LOSE
+    timer: 120,
+    score: 0,
+    bestScores: { 1: 0, 2: 0 },
+    delivered: 0,
+    lost: 0,
+    selectedRig: 0,
+    rigs: [],
+    nodes: [],
+    rooms: [],
+    storms: [],
+    cisterns: [],
+    particles: [],
+    toasts: [],
+    screenShake: 0,
+    roseAngle: 0,
+    tutorialStep: 0,
+    tutorialFlags: {
+      selectedRig: false,
+      alignedNeedle: false,
+      toggledFriction: false,
+      sawStormOrCompleted: false
+    }
+  };
+
+  const sound = (() => {
+    let ctx = null;
+    let muted = false;
+
+    function ensureCtx() {
+      if (muted) return null;
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) ctx = new AudioCtx();
+      }
+      if (ctx && ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function beep(freq, endFreq, duration, type = "sine", gainVal = 0.06) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    return {
+      select() { beep(520, 640, 0.06, "triangle", 0.05); },
+      flip() { beep(290, 460, 0.11, "sine", 0.06); },
+      deliver() {
+        beep(587, 880, 0.12, "triangle", 0.07);
+        setTimeout(() => beep(880, 1174, 0.15, "sine", 0.06), 70);
+      },
+      slosh() { beep(195, 78, 0.24, "sawtooth", 0.08); },
+      stormAlert() { beep(340, 260, 0.16, "square", 0.04); },
+      win() {
+        [523, 659, 784, 1046].forEach((n, idx) => {
+          setTimeout(() => beep(n, n * 1.02, 0.18, "triangle", 0.07), idx * 90);
+        });
+      },
+      lose() {
+        [330, 277, 220, 165].forEach((n, idx) => {
+          setTimeout(() => beep(n, n * 0.92, 0.22, "sawtooth", 0.06), idx * 110);
+        });
+      },
+      toggleMute() {
+        muted = !muted;
+        if (!muted) ensureCtx();
+        return muted;
+      },
+      isMuted() {
+        return muted;
+      }
+    };
+  })();
+
+  function cloneLevelData(levelNum) {
+    const src = LEVELS[levelNum];
+    return {
+      rooms: src.rooms.map((r) => ({ ...r, bounds: { ...r.bounds } })),
+      rigs: src.rigs.map((rg) => ({ ...rg })),
+      nodes: src.nodes.map((nd) => ({ ...nd })),
+      cisterns: src.cisterns.map((c) => ({ ...c })),
+      storms: src.storms.map((st) => ({
+        ...st,
+        waypoints: st.waypoints.map((w) => ({ ...w }))
+      }))
+    };
+  }
+
+  function initLevel(levelNum) {
+    const lvl = LEVELS[levelNum] || LEVELS[1];
+    const copied = cloneLevelData(lvl.id);
+
+    state.level = lvl.id;
+    state.timer = lvl.timeLimit;
+    state.score = 0;
+    state.delivered = 0;
+    state.lost = 0;
+    state.selectedRig = 0;
+    state.rooms = copied.rooms;
+    state.rigs = copied.rigs;
+    state.nodes = copied.nodes;
+    state.cisterns = copied.cisterns;
+    state.storms = copied.storms;
+    state.particles = [];
+    state.toasts = [];
+    state.screenShake = 0;
+    state.tutorialStep = 0;
+    state.tutorialFlags = {
+      selectedRig: false,
+      alignedNeedle: false,
+      toggledFriction: false,
+      sawStormOrCompleted: false
+    };
+
+    computeEffectiveAngles();
+    state.phase = "LEVEL_INTRO";
+    syncUI();
+  }
+
+  function addToast(text) {
+    state.toasts.push({ text, ttl: 2.4 });
+    if (state.toasts.length > 4) state.toasts.shift();
+    syncToasts();
+  }
+
 })();
