@@ -151,6 +151,188 @@
           check: (s) => s.tutorialFlags.sawStormOrCompleted
         }
       ]
+    },
+    2: {
+      id: 2,
+      name: "Storm Season",
+      subtitle: "Twin Aqueducts — Deliver 6 parcels to each cistern (12 total) across linked friction rooms and shifting storms.",
+      requiredParcels: 12,
+      maxLost: 5,
+      timeLimit: 180,
+      tolerance: 10,
+      showTargetArc: false,
+      showHintTickAfter: 10,
+      rooms: [
+        {
+          id: "nw",
+          name: "NW Basin",
+          friction: "HIGH",
+          cooldown: 0,
+          flipAnim: 0,
+          linkedTo: "sw",
+          bounds: { x: 46, y: 104, w: 424, h: 220 }
+        },
+        {
+          id: "ne",
+          name: "NE Basin",
+          friction: "ZERO",
+          cooldown: 0,
+          flipAnim: 0,
+          linkedTo: "se",
+          bounds: { x: 490, y: 104, w: 424, h: 220 }
+        },
+        {
+          id: "sw",
+          name: "SW Shoals",
+          friction: "ZERO",
+          cooldown: 0,
+          flipAnim: 0,
+          linkedTo: "nw",
+          bounds: { x: 46, y: 336, w: 424, h: 224 }
+        },
+        {
+          id: "se",
+          name: "SE Trench",
+          friction: "HIGH",
+          cooldown: 0,
+          flipAnim: 0,
+          linkedTo: "ne",
+          bounds: { x: 490, y: 336, w: 424, h: 224 }
+        }
+      ],
+      rigs: [
+        {
+          id: 0,
+          label: "Rig I",
+          x: 165,
+          y: 485,
+          roomId: "sw",
+          needleAngle: 80,
+          angularVelocity: 0,
+          effectiveAngle: 80,
+          declinationOffset: 0,
+          inStorm: false,
+          wobblePhase: 0,
+          misalignedTime: 0
+        },
+        {
+          id: 1,
+          label: "Rig II",
+          x: 480,
+          y: 485,
+          roomId: "se",
+          needleAngle: 270,
+          angularVelocity: 0,
+          effectiveAngle: 270,
+          declinationOffset: 0,
+          inStorm: false,
+          wobblePhase: 1.4,
+          misalignedTime: 0
+        },
+        {
+          id: 2,
+          label: "Rig III",
+          x: 785,
+          y: 485,
+          roomId: "se",
+          needleAngle: 40,
+          angularVelocity: 0,
+          effectiveAngle: 40,
+          declinationOffset: 0,
+          inStorm: false,
+          wobblePhase: 2.8,
+          misalignedTime: 0
+        }
+      ],
+      nodes: [
+        // West Chain (4 nodes -> Cistern 0)
+        { id: 0, rigId: 0, x: 165, y: 485, targetBearing: 10, nextNodeId: 1, cisternId: null, parcelProgress: 0, hasParcel: true, respawnTimer: 0, helixPhase: 0 },
+        { id: 1, rigId: 0, x: 145, y: 385, targetBearing: 345, nextNodeId: 2, cisternId: null, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+        { id: 2, rigId: 0, x: 175, y: 275, targetBearing: 20, nextNodeId: 3, cisternId: null, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+        { id: 3, rigId: 0, x: 195, y: 185, targetBearing: 355, nextNodeId: null, cisternId: 0, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+
+        // Center Cross-Chain (4 nodes -> splits to Cistern 0 or Rig III)
+        { id: 4, rigId: 1, x: 480, y: 485, targetBearing: 325, nextNodeId: 5, cisternId: null, parcelProgress: 0, hasParcel: true, respawnTimer: 0, helixPhase: 0 },
+        { id: 5, rigId: 1, x: 375, y: 375, targetBearing: 340, nextNodeId: 6, cisternId: null, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+        { id: 6, rigId: 1, x: 325, y: 265, targetBearing: 315, nextNodeId: 7, cisternId: null, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+        { id: 7, rigId: 1, x: 245, y: 185, targetBearing: 350, nextNodeId: null, cisternId: 0, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+
+        // East Chain (5 nodes -> Cistern 1)
+        { id: 8, rigId: 2, x: 785, y: 485, targetBearing: 350, nextNodeId: 9, cisternId: null, parcelProgress: 0, hasParcel: true, respawnTimer: 0, helixPhase: 0 },
+        { id: 9, rigId: 2, x: 760, y: 390, targetBearing: 15, nextNodeId: 10, cisternId: null, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+        { id: 10, rigId: 2, x: 795, y: 295, targetBearing: 335, nextNodeId: 11, cisternId: null, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+        { id: 11, rigId: 2, x: 765, y: 225, targetBearing: 10, nextNodeId: 12, cisternId: null, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 },
+        { id: 12, rigId: 2, x: 755, y: 175, targetBearing: 355, nextNodeId: null, cisternId: 1, parcelProgress: 0, hasParcel: false, respawnTimer: 0, helixPhase: 0 }
+      ],
+      cisterns: [
+        { id: 0, label: "West Cistern", x: 220, y: 138, w: 128, h: 42, fillLevel: 0, capacity: 6, flashTimer: 0 },
+        { id: 1, label: "East Cistern", x: 755, y: 138, w: 128, h: 42, fillLevel: 0, capacity: 6, flashTimer: 0 }
+      ],
+      storms: [
+        {
+          id: "s-blocker-west",
+          x: 165,
+          y: 330,
+          radius: 64,
+          vx: 0,
+          vy: 0,
+          waypoints: [
+            { x: 165, y: 330 },
+            { x: 185, y: 250 },
+            { x: 165, y: 330 }
+          ],
+          waypointIndex: 1,
+          speed: 22,
+          declination: -34,
+          telegraphTimer: 0,
+          active: false,
+          spawnAtElapsed: 6,
+          swirlPhase: 0,
+          blocksRoute: true
+        },
+        {
+          id: "s-drifter-mid",
+          x: 420,
+          y: 320,
+          radius: 56,
+          vx: 0,
+          vy: 0,
+          waypoints: [
+            { x: 340, y: 310 },
+            { x: 580, y: 340 },
+            { x: 420, y: 220 }
+          ],
+          waypointIndex: 1,
+          speed: 34,
+          declination: 28,
+          telegraphTimer: 0,
+          active: false,
+          spawnAtElapsed: 14,
+          swirlPhase: 1.7,
+          blocksRoute: false
+        },
+        {
+          id: "s-sweeper-east",
+          x: 775,
+          y: 280,
+          radius: 54,
+          vx: 0,
+          vy: 0,
+          waypoints: [
+            { x: 775, y: 210 },
+            { x: 775, y: 410 },
+            { x: 660, y: 300 }
+          ],
+          waypointIndex: 1,
+          speed: 29,
+          declination: -26,
+          telegraphTimer: 0,
+          active: false,
+          spawnAtElapsed: 24,
+          swirlPhase: 3.1,
+          blocksRoute: false
+        }
+      ]
     }
   };
 
