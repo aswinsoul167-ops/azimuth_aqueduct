@@ -155,3 +155,204 @@ body {
   transform: translateY(1px);
 }
 
+/* Parchment Scroll Tutorial Box */
+#scroll-prompt {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 350px;
+  max-width: calc(100% - 28px);
+  background: linear-gradient(180deg, #f9efd8 0%, #e7d3ab 50%, #d8be8e 100%);
+  border: 2px solid var(--ink-sepia);
+  border-radius: 6px;
+  padding: 10px 13px;
+  box-shadow:
+    0 6px 16px rgba(24, 15, 8, 0.4),
+    inset 0 0 12px rgba(139, 98, 35, 0.25);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.scroll-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--brass-dark);
+  margin-bottom: 3px;
+}
+
+.scroll-body {
+  font-size: 13px;
+  line-height: 1.38;
+  color: var(--ink-dark);
+}
+
+.scroll-progress {
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+/* Toast Notifications */
+#toast-stack {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.toast-item {
+  background: rgba(36, 25, 17, 0.9);
+  color: var(--parchment-light);
+  border: 1.5px solid var(--brass-bright);
+  border-radius: 4px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Collapsible Help Drawer */
+#help-drawer {
+  position: absolute;
+  top: 72px;
+  right: 12px;
+  width: 268px;
+  background: rgba(245, 233, 208, 0.97);
+  border: 2px solid var(--ink-sepia);
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  z-index: 12;
+  padding: 10px 12px;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  border-bottom: 1px solid var(--ink-muted);
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+#close-help-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ink-dark);
+  cursor: pointer;
+}
+
+.controls-list {
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* Menu / Intro / Pause / Win / Lose Overlay */
+.overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(22, 16, 11, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  padding: 20px;
+}
+
+.parchment-card {
+  width: 520px;
+  max-width: 95%;
+  background: linear-gradient(180deg, #f7ecd5 0%, #e4cfa7 100%);
+  border: 3px solid var(--ink-sepia);
+  border-radius: 8px;
+  padding: 24px 28px;
+  text-align: center;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    inset 0 0 18px rgba(140, 98, 35, 0.25);
+}
+
+.card-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--brass-dark);
+  margin-bottom: 4px;
+}
+
+.card-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink-dark);
+  margin-bottom: 8px;
+}
+
+.card-subtitle {
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--ink-sepia);
+  margin-bottom: 16px;
+}
+
+.card-stats {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.star-row {
+  font-size: 26px;
+  letter-spacing: 6px;
+  color: #b87b14;
+  margin-bottom: 10px;
+}
+
+.btn-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.action-btn {
+  background: linear-gradient(180deg, #dfb059 0%, #b48028 100%);
+  border: 2px solid var(--ink-dark);
+  border-radius: 5px;
+  padding: 9px 18px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e130b;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+.action-btn:hover {
+  filter: brightness(1.06);
+}
+
+.action-btn.secondary {
+  background: linear-gradient(180deg, #ecd8b0 0%, #cbb082 100%);
+  color: var(--ink-dark);
+}
+
+.hidden {
+  display: none !important;
+}
