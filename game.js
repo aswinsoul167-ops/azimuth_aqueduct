@@ -1582,4 +1582,251 @@
     ctx.restore();
   }
 
+  // ------------------------------------------------------------------------
+  // 7. UI / SCREENS & LOOP
+  // ------------------------------------------------------------------------
+  const ui = {
+    hudLevel: document.getElementById("hud-level"),
+    hudParcels: document.getElementById("hud-parcels"),
+    hudLost: document.getElementById("hud-lost"),
+    hudTimer: document.getElementById("hud-timer"),
+    hudScore: document.getElementById("hud-score"),
+    hudRig: document.getElementById("hud-rig"),
+    hudFriction: document.getElementById("hud-friction"),
+    hudAngles: document.getElementById("hud-angles"),
+    hudStorm: document.getElementById("hud-storm"),
+    muteBtn: document.getElementById("mute-btn"),
+    helpBtn: document.getElementById("help-btn"),
+    closeHelpBtn: document.getElementById("close-help-btn"),
+    helpDrawer: document.getElementById("help-drawer"),
+    scrollPrompt: document.getElementById("scroll-prompt"),
+    scrollTitle: document.getElementById("scroll-title"),
+    scrollBody: document.getElementById("scroll-body"),
+    scrollProgress: document.getElementById("scroll-progress"),
+    toastStack: document.getElementById("toast-stack"),
+    screenOverlay: document.getElementById("screen-overlay"),
+    screenCard: document.getElementById("screen-card")
+  };
+
+  function formatClock(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  }
+
+  function syncHudValues() {
+    const lvl = LEVELS[state.level] || LEVELS[1];
+    ui.hudLevel.textContent = `LVL ${lvl.id} · ${lvl.name.toUpperCase()}`;
+    ui.hudParcels.textContent = `PARCELS: ${state.delivered} / ${lvl.requiredParcels}`;
+    ui.hudLost.textContent = `LOST: ${state.lost} / ${lvl.maxLost}`;
+    ui.hudTimer.textContent = `TIME: ${formatClock(state.timer)}`;
+    ui.hudScore.textContent = `SCORE: ${state.score}`;
+
+    const rig = state.rigs[state.selectedRig];
+    const room = rig ? getRigRoom(rig) : null;
+
+    ui.hudRig.textContent = rig ? `RIG: ${rig.label}` : "RIG: —";
+    if (room) {
+      ui.hudFriction.textContent = `FRICTION: ${room.friction}`;
+      ui.hudFriction.classList.remove("high-friction", "zero-friction");
+      ui.hudFriction.classList.add(room.friction === "ZERO" ? "zero-friction" : "high-friction");
+    } else {
+      ui.hudFriction.textContent = "FRICTION: —";
+    }
+
+    if (rig) {
+      const sign = rig.declinationOffset >= 0 ? "+" : "";
+      ui.hudAngles.textContent = `NEEDLE: ${Math.round(rig.needleAngle)}° · EFF: ${Math.round(rig.effectiveAngle)}° · DECL: ${sign}${Math.round(rig.declinationOffset)}°`;
+    }
+
+    const incomingStorm = state.storms.find((st) => !st.active && st.telegraphTimer > 0);
+    const activeStorms = state.storms.filter((st) => st.active);
+    if (incomingStorm) {
+      const rem = Math.max(0, CONFIG.stormTelegraphDuration - incomingStorm.telegraphTimer);
+      ui.hudStorm.textContent = `STORM WARNING: ${rem.toFixed(1)}s`;
+      ui.hudStorm.classList.remove("hidden");
+    } else if (activeStorms.length > 0) {
+      ui.hudStorm.textContent = `ACTIVE STORMS: ${activeStorms.length}`;
+      ui.hudStorm.classList.remove("hidden");
+    } else {
+      ui.hudStorm.classList.add("hidden");
+    }
+
+    ui.muteBtn.textContent = sound.isMuted() ? "SFX: OFF" : "SFX: ON";
+  }
+
+  function syncTutorialScroll() {
+    if (state.level !== 1 || state.phase === "MENU") {
+      ui.scrollPrompt.classList.add("hidden");
+      return;
+    }
+    const steps = LEVELS[1].tutorialSteps;
+    const idx = Math.min(state.tutorialStep, steps.length - 1);
+    const step = steps[idx];
+    ui.scrollPrompt.classList.remove("hidden");
+    ui.scrollTitle.textContent = step.title;
+    ui.scrollBody.textContent = step.text;
+    ui.scrollProgress.textContent = `Prompt ${idx + 1} of ${steps.length} · R = Restart · SPACE = Friction`;
+  }
+
+  function syncToasts() {
+    ui.toastStack.innerHTML = "";
+    for (const t of state.toasts) {
+      const div = document.createElement("div");
+      div.className = "toast-item";
+      div.textContent = t.text;
+      ui.toastStack.appendChild(div);
+    }
+  }
+
+  function computeStarRating() {
+    const lvl = LEVELS[state.level];
+    const timeRatio = state.timer / Math.max(1, lvl.timeLimit);
+    if (state.lost === 0 && timeRatio >= 0.35) return 3;
+    if (state.lost <= Math.floor(lvl.maxLost / 2) && timeRatio >= 0.15) return 2;
+    return 1;
+  }
+
+  function syncOverlayScreen() {
+    if (state.phase === "PLAYING") {
+      ui.screenOverlay.classList.add("hidden");
+      return;
+    }
+
+    ui.screenOverlay.classList.remove("hidden");
+    const lvl = LEVELS[state.level] || LEVELS[1];
+
+    if (state.phase === "MENU") {
+      ui.screenCard.innerHTML = `
+        <div class="card-kicker">Archimedean Sea Chart Puzzle</div>
+        <div class="card-title">Azimuth Aqueduct</div>
+        <div class="card-subtitle">
+          Align compass azimuth needles to drive screw pumps, flip room friction states, and compensate for declination storms to fill the upper cisterns.
+        </div>
+        <div class="card-stats">
+          <span>Best L1: ${state.bestScores[1]}</span>
+          <span>Best L2: ${state.bestScores[2]}</span>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" id="btn-play-l1">Level 1: Calm Waters</button>
+          <button class="action-btn secondary" id="btn-play-l2">Level 2: Storm Season</button>
+        </div>
+      `;
+      document.getElementById("btn-play-l1").addEventListener("click", () => initLevel(1));
+      document.getElementById("btn-play-l2").addEventListener("click", () => initLevel(2));
+      return;
+    }
+
+    if (state.phase === "LEVEL_INTRO") {
+      ui.screenCard.innerHTML = `
+        <div class="card-kicker">Level ${lvl.id} Briefing</div>
+        <div class="card-title">${lvl.name}</div>
+        <div class="card-subtitle">${lvl.subtitle}</div>
+        <div class="card-stats">
+          <span>Goal: ${lvl.requiredParcels} Parcels</span>
+          <span>Max Lost: ${lvl.maxLost}</span>
+          <span>Limit: ${formatClock(lvl.timeLimit)}</span>
+          <span>Window: ±${lvl.tolerance}°</span>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" id="btn-start-level">Begin Chart (ENTER)</button>
+        </div>
+      `;
+      document.getElementById("btn-start-level").addEventListener("click", () => {
+        state.phase = "PLAYING";
+        syncUI();
+      });
+      return;
+    }
+
+    if (state.phase === "PAUSED") {
+      ui.screenCard.innerHTML = `
+        <div class="card-kicker">Chart Suspended</div>
+        <div class="card-title">Paused</div>
+        <div class="card-subtitle">Level ${lvl.id} — ${lvl.name}</div>
+        <div class="btn-row">
+          <button class="action-btn" id="btn-resume">Resume (ESC)</button>
+          <button class="action-btn secondary" id="btn-restart-pause">Restart (R)</button>
+          <button class="action-btn secondary" id="btn-menu-pause">Main Menu</button>
+        </div>
+      `;
+      document.getElementById("btn-resume").addEventListener("click", () => {
+        state.phase = "PLAYING";
+        syncUI();
+      });
+      document.getElementById("btn-restart-pause").addEventListener("click", () => initLevel(state.level));
+      document.getElementById("btn-menu-pause").addEventListener("click", () => {
+        state.phase = "MENU";
+        syncUI();
+      });
+      return;
+    }
+
+    if (state.phase === "WIN") {
+      const stars = computeStarRating();
+      const starStr = "★".repeat(stars) + "☆".repeat(3 - stars);
+      const isFinal = state.level >= 2;
+      ui.screenCard.innerHTML = `
+        <div class="card-kicker">Cisterns Filled</div>
+        <div class="card-title">${isFinal ? "Aqueduct Complete!" : "Level Cleared!"}</div>
+        <div class="star-row">${starStr}</div>
+        <div class="card-subtitle">
+          ${isFinal
+            ? "You mastered both sea charts through calm waters and storm season."
+            : "Proceed to Storm Season for multi-rig chains, linked friction rooms, and shifting storms."}
+        </div>
+        <div class="card-stats">
+          <span>Delivered: ${state.delivered}/${lvl.requiredParcels}</span>
+          <span>Lost: ${state.lost}/${lvl.maxLost}</span>
+          <span>Time Left: ${formatClock(state.timer)}</span>
+          <span>Score: ${state.score}</span>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" id="btn-win-next">${isFinal ? "Main Menu (ENTER)" : "Next Level (ENTER)"}</button>
+          <button class="action-btn secondary" id="btn-win-replay">Replay (R)</button>
+        </div>
+      `;
+      document.getElementById("btn-win-next").addEventListener("click", () => {
+        if (!isFinal) initLevel(state.level + 1);
+        else {
+          state.phase = "MENU";
+          syncUI();
+        }
+      });
+      document.getElementById("btn-win-replay").addEventListener("click", () => initLevel(state.level));
+      return;
+    }
+
+    if (state.phase === "LOSE") {
+      const reason = state.timer <= 0 ? "Timer expired before cisterns were filled." : "Too many water parcels were lost to storms.";
+      ui.screenCard.innerHTML = `
+        <div class="card-kicker">Chart Disrupted</div>
+        <div class="card-title">Run Failed</div>
+        <div class="card-subtitle">${reason}</div>
+        <div class="card-stats">
+          <span>Delivered: ${state.delivered}/${lvl.requiredParcels}</span>
+          <span>Lost: ${state.lost}/${lvl.maxLost}</span>
+          <span>Score: ${state.score}</span>
+        </div>
+        <div class="btn-row">
+          <button class="action-btn" id="btn-try-again">Try Again (ENTER / R)</button>
+          <button class="action-btn secondary" id="btn-lose-menu">Main Menu</button>
+        </div>
+      `;
+      document.getElementById("btn-try-again").addEventListener("click", () => initLevel(state.level));
+      document.getElementById("btn-lose-menu").addEventListener("click", () => {
+        state.phase = "MENU";
+        syncUI();
+      });
+    }
+  }
+
+  function syncUI() {
+    syncHudValues();
+    syncTutorialScroll();
+    syncToasts();
+    syncOverlayScreen();
+  }
+
 })();
