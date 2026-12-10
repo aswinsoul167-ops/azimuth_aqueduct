@@ -10,6 +10,55 @@
   <div id="stage-wrapper">
     <div id="canvas-frame">
       <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <div id="hud-overlay">
+        <div class="hud-row">
+          <div class="hud-chip" id="hud-level">LVL 1 · CALM WATERS</div>
+          <div class="hud-chip" id="hud-parcels">PARCELS: 0 / 5</div>
+          <div class="hud-chip" id="hud-lost">LOST: 0 / 3</div>
+          <div class="hud-chip" id="hud-timer">TIME: 02:00</div>
+          <div class="hud-chip" id="hud-score">SCORE: 0</div>
+          <button id="mute-btn" class="hud-btn" title="Toggle Sound (M)">SFX: ON</button>
+          <button id="help-btn" class="hud-btn" title="Controls & Help">CONTROLS</button>
+        </div>
+        <div class="hud-row hud-subrow">
+          <div class="hud-chip" id="hud-rig">RIG: —</div>
+          <div class="hud-chip" id="hud-friction">FRICTION: —</div>
+          <div class="hud-chip" id="hud-angles">NEEDLE: 0° · EFF: 0° · DECL: 0°</div>
+          <div class="hud-chip warning-chip hidden" id="hud-storm">STORM WARNING: 0.0s</div>
+        </div>
+      </div>
+
+      <div id="scroll-prompt" class="hidden">
+        <div class="scroll-title" id="scroll-title">FIELD NOTE</div>
+        <div class="scroll-body" id="scroll-body"></div>
+        <div class="scroll-progress" id="scroll-progress"></div>
+      </div>
+
+      <div id="toast-stack"></div>
+
+      <div id="help-drawer" class="hidden">
+        <div class="drawer-header">
+          <span>CARTOGRAPHER'S CONTROLS</span>
+          <button id="close-help-btn" aria-label="Close Help">&times;</button>
+        </div>
+        <ul class="controls-list">
+          <li><b>Mouse Click</b>: Select rig</li>
+          <li><b>Mouse Drag</b>: Rotate needle toward cursor</li>
+          <li><b>A / D</b> or <b>← / →</b>: Rotate needle</li>
+          <li><b>Q / E</b>: Fine rotate (±1° steps)</li>
+          <li><b>TAB</b> or <b>1 / 2 / 3</b>: Switch selected rig</li>
+          <li><b>SPACE</b>: Toggle room friction (2.0s cooldown)</li>
+          <li><b>R</b>: Instant level restart</li>
+          <li><b>ESC</b>: Pause / Resume</li>
+          <li><b>ENTER</b>: Continue on intro / win / lose</li>
+          <li><b>M</b>: Mute / Unmute WebAudio</li>
+        </ul>
+      </div>
+
+      <div id="screen-overlay" class="overlay-backdrop">
+        <div id="screen-card" class="parchment-card"></div>
+      </div>
     </div>
   </div>
 
