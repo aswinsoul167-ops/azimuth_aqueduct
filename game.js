@@ -726,4 +726,104 @@
     input.keysDown.delete(e.code);
   });
 
+  // ------------------------------------------------------------------------
+  // 5. UPDATE & COLLISIONS
+  // ------------------------------------------------------------------------
+  function circleCircleOverlap(ax, ay, ar, bx, by, br) {
+    const dx = ax - bx;
+    const dy = ay - by;
+    const sumR = ar + br;
+    return dx * dx + dy * dy <= sumR * sumR;
+  }
+
+  function circleRectOverlap(cx, cy, cr, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= cr * cr;
+  }
+
+  function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
+    const vx = x2 - x1;
+    const vy = y2 - y1;
+    const lenSq = vx * vx + vy * vy;
+    if (lenSq === 0) {
+      const dx = px - x1;
+      const dy = py - y1;
+      return dx * dx + dy * dy;
+    }
+    let t = ((px - x1) * vx + (py - y1) * vy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const projX = x1 + t * vx;
+    const projY = y1 + t * vy;
+    const dx = px - projX;
+    const dy = py - projY;
+    return dx * dx + dy * dy;
+  }
+
+  function circleSegmentOverlap(cx, cy, cr, x1, y1, x2, y2) {
+    return pointToSegmentDistSq(cx, cy, x1, y1, x2, y2) <= cr * cr;
+  }
+
+  function getNodeTargetPos(node) {
+    if (node.nextNodeId !== null && node.nextNodeId !== undefined) {
+      const next = state.nodes.find((n) => n.id === node.nextNodeId);
+      if (next) return { x: next.x, y: next.y };
+    }
+    if (node.cisternId !== null && node.cisternId !== undefined) {
+      const cis = state.cisterns.find((c) => c.id === node.cisternId);
+      if (cis) return { x: cis.x, y: cis.y + cis.h * 0.35 };
+    }
+    return { x: node.x, y: node.y - 80 };
+  }
+
+  function computeEffectiveAngles() {
+    for (const rig of state.rigs) {
+      let offset = 0;
+      let hitStorm = false;
+
+      // Check rig circle vs active storm circles, and its outgoing tube segments
+      const ownedNodes = state.nodes.filter((n) => n.rigId === rig.id);
+      for (const st of state.storms) {
+        if (!st.active) continue;
+        let overlaps = circleCircleOverlap(rig.x, rig.y, CONFIG.rigHitRadius * 0.7, st.x, st.y, st.radius);
+        if (!overlaps) {
+          for (const nd of ownedNodes) {
+            const tgt = getNodeTargetPos(nd);
+            if (circleSegmentOverlap(st.x, st.y, st.radius, nd.x, nd.y, tgt.x, tgt.y)) {
+              overlaps = true;
+              break;
+            }
+          }
+        }
+        if (overlaps) {
+          offset += st.declination;
+          hitStorm = true;
+        }
+      }
+
+      rig.declinationOffset = offset;
+      rig.inStorm = hitStorm;
+      rig.effectiveAngle = normalizeAngle360(rig.needleAngle + offset);
+    }
+  }
+
+  function spawnParticles(x, y, count, color, speedMin, speedMax) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        radius: 2.2 + Math.random() * 2.8,
+        color,
+        life: 0.45 + Math.random() * 0.45,
+        maxLife: 0.9
+      });
+    }
+  }
+
 })();
