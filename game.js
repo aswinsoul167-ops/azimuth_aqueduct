@@ -1122,4 +1122,241 @@
     syncHudValues();
   }
 
+  // ------------------------------------------------------------------------
+  // 6. RENDER & HUD
+  // ------------------------------------------------------------------------
+  function drawSeaChartBackground() {
+    // Aged parchment base gradient
+    const grad = ctx.createRadialGradient(480, 300, 80, 480, 300, 620);
+    grad.addColorStop(0, "#f5e9cf");
+    grad.addColorStop(0.65, "#e6d2ab");
+    grad.addColorStop(1, "#cbb184");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CONFIG.canvasWidth, CONFIG.canvasHeight);
+
+    // Muted teal sea insets in outer corners
+    ctx.save();
+    ctx.fillStyle = "rgba(61, 111, 115, 0.16)";
+    ctx.beginPath();
+    ctx.arc(70, 540, 120, 0, Math.PI * 2);
+    ctx.arc(895, 535, 130, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Procedural parchment grain speckles (deterministic pattern feel)
+    ctx.save();
+    ctx.fillStyle = "rgba(74, 53, 37, 0.045)";
+    for (let y = 12; y < CONFIG.canvasHeight; y += 18) {
+      for (let x = 14; x < CONFIG.canvasWidth; x += 22) {
+        const jx = x + ((y * 7) % 9) - 4;
+        const jy = y + ((x * 5) % 7) - 3;
+        ctx.fillRect(jx, jy, 2, 1.5);
+      }
+    }
+    ctx.restore();
+
+    // Latitude / Longitude cartographic grid
+    ctx.save();
+    ctx.strokeStyle = "rgba(74, 53, 37, 0.14)";
+    ctx.lineWidth = 1;
+    for (let x = 120; x < CONFIG.canvasWidth; x += 120) {
+      ctx.beginPath();
+      ctx.moveTo(x, 96);
+      ctx.lineTo(x, CONFIG.canvasHeight - 16);
+      ctx.stroke();
+    }
+    for (let y = 140; y < CONFIG.canvasHeight; y += 90) {
+      ctx.beginPath();
+      ctx.moveTo(24, y);
+      ctx.lineTo(CONFIG.canvasWidth - 24, y);
+      ctx.stroke();
+    }
+
+    // Hand-drawn-looking dashed rhumb lines radiating from compass rose
+    const roseX = 855;
+    const roseY = 152;
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = "rgba(140, 98, 35, 0.25)";
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(roseX, roseY);
+      ctx.lineTo(roseX + Math.cos(a) * 820, roseY + Math.sin(a) * 520);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Rotating Compass Rose decoration
+    ctx.translate(roseX, roseY);
+    ctx.rotate((state.roseAngle * Math.PI) / 180);
+    ctx.strokeStyle = "rgba(74, 53, 37, 0.45)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let p = 0; p < 8; p++) {
+      ctx.save();
+      ctx.rotate((p * Math.PI) / 4);
+      const len = p % 2 === 0 ? 34 : 22;
+      ctx.fillStyle = p % 2 === 0 ? "rgba(158, 47, 36, 0.45)" : "rgba(74, 53, 37, 0.35)";
+      ctx.beginPath();
+      ctx.moveTo(0, -len);
+      ctx.lineTo(5, 0);
+      ctx.lineTo(-5, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawRooms() {
+    for (const rm of state.rooms) {
+      const { x, y, w, h } = rm.bounds;
+      const isZero = rm.friction === "ZERO";
+      const flipScaleX = rm.flipAnim > 0
+        ? Math.max(0.25, Math.abs(Math.cos((rm.flipAnim / CONFIG.roomFlipAnimDuration) * Math.PI)))
+        : 1;
+
+      ctx.save();
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      ctx.translate(cx, cy);
+      ctx.scale(flipScaleX, 1);
+      ctx.translate(-cx, -cy);
+
+      ctx.fillStyle = isZero
+        ? "rgba(43, 110, 125, 0.14)"
+        : "rgba(124, 77, 43, 0.11)";
+      ctx.fillRect(x, y, w, h);
+
+      ctx.strokeStyle = isZero ? "rgba(43, 110, 125, 0.65)" : "rgba(124, 77, 43, 0.65)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+
+      // Room header badge inside top-left of room
+      ctx.fillStyle = isZero ? "#2b6e7d" : "#7c4d2b";
+      ctx.font = "bold 11px Georgia, serif";
+      const modeTag = isZero ? "ZERO-FRICTION (2.5x · DRIFT)" : "HIGH-FRICTION (1.0x · STEADY)";
+      const linkTag = rm.linkedTo ? ` · LINKED(${rm.linkedTo.toUpperCase()})` : "";
+      ctx.fillText(`${rm.name.toUpperCase()} · ${modeTag}${linkTag}`, x + 10, y + 17);
+
+      // Cooldown radial indicator
+      if (rm.cooldown > 0) {
+        const ratio = rm.cooldown / CONFIG.roomToggleCooldown;
+        const cdX = x + w - 22;
+        const cdY = y + 18;
+        ctx.beginPath();
+        ctx.arc(cdX, cdY, 9, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(36, 25, 17, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cdX, cdY);
+        ctx.arc(cdX, cdY, 9, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(158, 47, 36, 0.78)";
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function drawScrewHelix(x1, y1, x2, y2, phase, active) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const angle = Math.atan2(dy, dx);
+
+    ctx.save();
+    ctx.translate(x1, y1);
+    ctx.rotate(angle);
+
+    // Outer brass/sepia tube casing
+    ctx.strokeStyle = "#4a3525";
+    ctx.lineWidth = 12;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(len, 0);
+    ctx.stroke();
+
+    ctx.strokeStyle = active ? "#d4a349" : "#b89c72";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(len, 0);
+    ctx.stroke();
+
+    // Rotating Archimedes screw threads
+    ctx.strokeStyle = active ? "#241911" : "rgba(36, 25, 17, 0.35)";
+    ctx.lineWidth = 2;
+    const spacing = 12;
+    const offset = ((phase % 1) + 1) % 1 * spacing;
+    for (let d = offset; d < len - 4; d += spacing) {
+      ctx.beginPath();
+      ctx.moveTo(d, -4);
+      ctx.lineTo(d + 5, 4);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawAqueductNetwork() {
+    const tol = LEVELS[state.level].tolerance;
+
+    // Draw tubes & parcels
+    for (const nd of state.nodes) {
+      const tgt = getNodeTargetPos(nd);
+      const rig = state.rigs[nd.rigId];
+      const aligned = rig && Math.abs(shortestAngleDiff(rig.effectiveAngle, nd.targetBearing)) <= tol;
+      drawScrewHelix(nd.x, nd.y, tgt.x, tgt.y, nd.helixPhase, aligned && nd.hasParcel);
+
+      // Draw water parcel if present
+      if (nd.hasParcel) {
+        const px = nd.x + (tgt.x - nd.x) * Math.min(1, nd.parcelProgress);
+        const py = nd.y + (tgt.y - nd.y) * Math.min(1, nd.parcelProgress);
+
+        ctx.save();
+        ctx.fillStyle = "#2f7fa3";
+        ctx.strokeStyle = "#183e52";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px, py, CONFIG.parcelRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Highlight specular dot
+        ctx.fillStyle = "#bfe6f7";
+        ctx.beginPath();
+        ctx.arc(px - 3, py - 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Draw node rings and target bearing badges
+    for (const nd of state.nodes) {
+      ctx.save();
+      ctx.fillStyle = "#f4e8cf";
+      ctx.strokeStyle = "#4a3525";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bearing label near node
+      ctx.fillStyle = "#241911";
+      ctx.font = "bold 10px Georgia, serif";
+      ctx.fillText(`${nd.targetBearing}°`, nd.x + 12, nd.y + 4);
+      ctx.restore();
+    }
+  }
+
 })();
