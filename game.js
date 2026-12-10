@@ -482,4 +482,248 @@
     syncToasts();
   }
 
+  // ------------------------------------------------------------------------
+  // 4. INPUT HANDLING
+  // ------------------------------------------------------------------------
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const input = {
+    keysDown: new Set(),
+    draggingRig: false,
+    pointerPos: { x: 0, y: 0 }
+  };
+
+  function normalizeAngle360(deg) {
+    return ((deg % 360) + 360) % 360;
+  }
+
+  function shortestAngleDiff(a, b) {
+    // Signed difference in [-180, 180]
+    let d = normalizeAngle360(a) - normalizeAngle360(b);
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return d;
+  }
+
+  function clientToCanvas(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = CONFIG.canvasWidth / Math.max(1, rect.width);
+    const scaleY = CONFIG.canvasHeight / Math.max(1, rect.height);
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }
+
+  function azimuthFromCenter(cx, cy, px, py) {
+    // 0 deg = North (0, -1), clockwise
+    const rad = Math.atan2(py - cy, px - cx);
+    return normalizeAngle360((rad * 180) / Math.PI + 90);
+  }
+
+  function getRoomById(roomId) {
+    return state.rooms.find((r) => r.id === roomId) || null;
+  }
+
+  function getRigRoom(rig) {
+    return getRoomById(rig.roomId);
+  }
+
+  function selectRig(index) {
+    if (index < 0 || index >= state.rigs.length) return;
+    state.selectedRig = index;
+    state.tutorialFlags.selectedRig = true;
+    sound.select();
+    syncUI();
+  }
+
+  function stepNeedleFine(deltaDeg) {
+    const rig = state.rigs[state.selectedRig];
+    if (!rig) return;
+    const room = getRigRoom(rig);
+    if (room && room.friction === "ZERO") {
+      rig.angularVelocity += deltaDeg * 2.2;
+    } else {
+      rig.needleAngle = normalizeAngle360(rig.needleAngle + deltaDeg);
+      rig.angularVelocity = 0;
+    }
+    computeEffectiveAngles();
+  }
+
+  function toggleSelectedRoomFriction() {
+    const rig = state.rigs[state.selectedRig];
+    if (!rig) return;
+    const room = getRigRoom(rig);
+    if (!room) return;
+    if (room.cooldown > 0) {
+      addToast(`${room.name} cooling down (${room.cooldown.toFixed(1)}s)`);
+      return;
+    }
+
+    const flipRoom = (rm) => {
+      rm.friction = rm.friction === "HIGH" ? "ZERO" : "HIGH";
+      rm.cooldown = CONFIG.roomToggleCooldown;
+      rm.flipAnim = CONFIG.roomFlipAnimDuration;
+    };
+
+    flipRoom(room);
+    if (room.linkedTo) {
+      const linked = getRoomById(room.linkedTo);
+      if (linked) {
+        flipRoom(linked);
+        addToast(`${room.name} & ${linked.name} flipped → ${room.friction}`);
+      } else {
+        addToast(`${room.name} → ${room.friction}`);
+      }
+    } else {
+      addToast(`${room.name} → ${room.friction}`);
+    }
+
+    state.tutorialFlags.toggledFriction = true;
+    sound.flip();
+    syncUI();
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const pt = clientToCanvas(e.clientX, e.clientY);
+    input.pointerPos = pt;
+
+    if (state.phase !== "PLAYING") return;
+
+    // Circle check against each rig hitbox
+    let clickedRigIdx = -1;
+    for (let i = 0; i < state.rigs.length; i++) {
+      const rg = state.rigs[i];
+      if (circleCircleOverlap(pt.x, pt.y, 4, rg.x, rg.y, CONFIG.rigHitRadius)) {
+        clickedRigIdx = i;
+        break;
+      }
+    }
+
+    if (clickedRigIdx !== -1) {
+      selectRig(clickedRigIdx);
+      input.draggingRig = true;
+      const rg = state.rigs[state.selectedRig];
+      const desiredAz = azimuthFromCenter(rg.x, rg.y, pt.x, pt.y);
+      const room = getRigRoom(rg);
+      if (room && room.friction === "ZERO") {
+        const diff = shortestAngleDiff(desiredAz, rg.needleAngle);
+        rg.angularVelocity += diff * 0.25;
+      } else {
+        rg.needleAngle = desiredAz;
+        rg.angularVelocity = 0;
+      }
+      computeEffectiveAngles();
+    }
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    const pt = clientToCanvas(e.clientX, e.clientY);
+    input.pointerPos = pt;
+
+    if (!input.draggingRig || state.phase !== "PLAYING") return;
+    const rg = state.rigs[state.selectedRig];
+    if (!rg) return;
+
+    const desiredAz = azimuthFromCenter(rg.x, rg.y, pt.x, pt.y);
+    const room = getRigRoom(rg);
+    if (room && room.friction === "ZERO") {
+      const diff = shortestAngleDiff(desiredAz, rg.needleAngle);
+      rg.angularVelocity += diff * 0.14;
+    } else {
+      rg.needleAngle = desiredAz;
+      rg.angularVelocity = 0;
+    }
+    computeEffectiveAngles();
+  });
+
+  window.addEventListener("pointerup", () => {
+    input.draggingRig = false;
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const code = e.code;
+
+    if (code === "KeyM") {
+      sound.toggleMute();
+      syncUI();
+      return;
+    }
+
+    if (code === "KeyR") {
+      if (state.phase !== "MENU") {
+        initLevel(state.level);
+      }
+      return;
+    }
+
+    if (code === "Escape") {
+      if (state.phase === "PLAYING") {
+        state.phase = "PAUSED";
+        syncUI();
+      } else if (state.phase === "PAUSED") {
+        state.phase = "PLAYING";
+        syncUI();
+      }
+      return;
+    }
+
+    if (code === "Enter") {
+      if (state.phase === "LEVEL_INTRO") {
+        state.phase = "PLAYING";
+        syncUI();
+      } else if (state.phase === "WIN") {
+        if (state.level < 2) {
+          initLevel(state.level + 1);
+        } else {
+          state.phase = "MENU";
+          syncUI();
+        }
+      } else if (state.phase === "LOSE") {
+        initLevel(state.level);
+      }
+      return;
+    }
+
+    if (state.phase !== "PLAYING") return;
+
+    if (code === "Tab") {
+      e.preventDefault();
+      if (state.rigs.length > 0) {
+        selectRig((state.selectedRig + 1) % state.rigs.length);
+      }
+      return;
+    }
+
+    if (code === "Digit1") { selectRig(0); return; }
+    if (code === "Digit2") { selectRig(1); return; }
+    if (code === "Digit3") { selectRig(2); return; }
+
+    if (code === "Space") {
+      e.preventDefault();
+      if (!input.keysDown.has("Space")) {
+        toggleSelectedRoomFriction();
+      }
+    }
+
+    if (code === "KeyQ") {
+      if (!input.keysDown.has("KeyQ")) {
+        stepNeedleFine(-CONFIG.fineRotateStep);
+      }
+    }
+
+    if (code === "KeyE") {
+      if (!input.keysDown.has("KeyE")) {
+        stepNeedleFine(CONFIG.fineRotateStep);
+      }
+    }
+
+    input.keysDown.add(code);
+  });
+
+  window.addEventListener("keyup", (e) => {
+    input.keysDown.delete(e.code);
+  });
+
 })();
